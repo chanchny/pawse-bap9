@@ -253,7 +253,8 @@ header{padding:1px 8px 3px}
 #end .card{width:100%;max-width:360px;text-align:center;line-height:1.55;padding:6px 10px;font-size:13px}
 #end .card strong{display:block;font-family:var(--fat);font-weight:400;font-size:21px;color:#8c1766;line-height:1.4}
 #end .card b{display:block;font-weight:400;font-size:16px;color:#e4106c}
-#end .pair .sub{font-size:15px;padding:6px 20px}
+#end .pair{gap:10px}
+#end .pair .sub{font-size:14px;padding:6px 14px;white-space:nowrap}
 
 /* 랭킹 */
 .menu{top:530px;gap:10px}
@@ -338,7 +339,7 @@ u.head{background:linear-gradient(#ffb300,#e45a00)}
       ⑤ 오래 두면 타요. 탄 냄비는 <b>버리기</b> (여분 3개)<br>
       ★ <b style="color:#e4106c">목표 <span class="goalnum"></span>원</b>을 벌면 셰프, <b style="color:#e45a00"><span class="headnum"></span>원</b>이면 헤드셰프, 못 벌면 설거지원!<br>
       ⑥ <b style="color:#e8333f">급한 손님</b>은 빨리 떠나지만 간식비 1.5배!<br>
-      ⑦ <b style="color:#7a2cff">한쪽 손님만</b> 계속 챙기면 옆 손님이 삐져서 가요<br>
+      ⑦ <b style="color:#7a2cff">한쪽 손님만</b> 두 번 연달아 챙기면 옆 손님이 삐져서 가요<br>
       ★ <b style="color:#e4106c">어느 냄비든</b> 사용할 수 있어요
     </div>
     <p class="note">게임 속 재료 구성은 재미를 위한 것이에요. 실제로 급여할 때는 양념과 뼈 없이 익히고, 사과씨는 빼고, 알레르기와 건강 상태는 수의사와 상의하세요.</p>
@@ -363,7 +364,7 @@ u.head{background:linear-gradient(#ffb300,#e45a00)}
     <div class="panel">
       <div class="card" id="stats"></div>
       <button class="big" id="again">다시하기</button>
-      <div class="pair"><button class="sub" id="share">공유하기</button><button class="sub" id="home">처음으로</button></div>
+      <div class="pair"><button class="sub" id="endRank">랭킹보기</button><button class="sub" id="share">공유하기</button><button class="sub" id="home">처음으로</button></div>
     </div>
   </section>
 </div>
@@ -372,7 +373,7 @@ u.head{background:linear-gradient(#ffb300,#e45a00)}
 "use strict";
 const GOAL = 3000;   // 성공 기준 수입금 (이 이상이면 셰프)
 const HEAD = 4500;   // 이 이상이면 헤드셰프
-const SKIP_LIMIT = 3, JEALOUS_PENALTY = 150;   // 옆 손님만 연속 SKIP_LIMIT번 챙기면 삐져서 감
+const SKIP_LIMIT = 2, JEALOUS_PENALTY = 150;   // 기다리는 동안 옆 손님이 SKIP_LIMIT번 먼저 받으면 삐져서 감 (그 전에 한 번 경고)
 const GAME_TIME = 60, BOIL = 2, GOOD = 12, LATE = 5, PATIENCE = 28, HURRY = 15;
 const FOOD = {
   water:{name:"육수 주전자"}, chicken:{name:"닭"}, duck:{name:"오리"}, trash:{name:"버리기"},
@@ -460,10 +461,12 @@ function petArt(kind, mood="normal"){
   else s += [33,67].map(x=>`<ellipse cx="${x}" cy="53" rx="9" ry="11" fill="url(#iris)" ${o}/><circle cx="${x-3}" cy="48" r="4" fill="#fff"/><circle cx="${x+4}" cy="59" r="2" fill="#fff"/>`).join("");
   s += mood==="angry" ? `<path d="M21 36l21 9M79 36l-21 9" fill="none" stroke="${LINE}" stroke-width="4" stroke-linecap="round"/>`
                       : `<path d="M27 37q5-4 11-2M73 37q-5-4-11-2" fill="none" stroke="${LINE}" stroke-width="2.4" stroke-linecap="round"/>`;
-  s += `<path d="M44 65q6-4 12 0-1 6-6 6t-6-6z" fill="${LINE}"/><ellipse cx="47" cy="65.5" rx="2.2" ry="1.2" fill="#fff"/>`;
+  s += dog ? `<path d="M44 65q6-4 12 0-1 6-6 6t-6-6z" fill="${LINE}"/><ellipse cx="47" cy="65.5" rx="2.2" ry="1.2" fill="#fff"/>`
+           : `<path d="M45.5 66q4.5-2 9 0L50 71z" fill="#ff6f8e" stroke="${LINE}" stroke-width="1.8" stroke-linejoin="round"/><path d="M50 71v3" fill="none" ${o}/><path d="M30 69L2 63M30 74L1 75M31 79L5 87M70 69L98 63M70 74L99 75M69 79L95 87" fill="none" stroke="${LINE}" stroke-width="2" stroke-linecap="round"/>`;
   s += mood==="angry" ? `<path d="M42 83q8-8 16 0" fill="none" ${o}/>`
      : mood==="happy" ? `<path d="M40 74q10 4 20 0-2 13-10 13t-10-13z" fill="#b82f3f" ${o}/><path d="M45 84q5-6 10 0-5 4-10 0z" fill="#ff8c9c"/>`
-     : `<path d="M40 74q5 7 10 0 5 7 10 0" fill="none" ${o}/>`;
+     : dog ? `<path d="M40 74q5 7 10 0 5 7 10 0" fill="none" ${o}/>`
+     : `<path d="M42 74q4 6 8 0 4 6 8 0" fill="none" ${o}/>`;
   s += `<ellipse cx="21" cy="69" rx="8" ry="5" fill="#ff6f8e" opacity=".6"/><ellipse cx="79" cy="69" rx="8" ry="5" fill="#ff6f8e" opacity=".6"/>`;
   return s;
 }
@@ -674,15 +677,26 @@ function drawPot(p){
 }
 
 const pick = a => a[Math.random()*a.length|0];
+// 네 친구를 섞어 한 바퀴씩 부름: 강아지와 고양이가 반반
+let petBag=[];
+function nextPet(){
+  if(!petBag.length){
+    const shuffled = type => PETS.filter(p=>p.type===type).sort(()=>Math.random()-.5);
+    const dogs=shuffled("dog"), cats=shuffled("cat");
+    const [a,b] = Math.random()<.5 ? [dogs,cats] : [cats,dogs];
+    petBag=a.flatMap((p,i)=>[p,b[i]]);   // 강아지·고양이가 번갈아 옴
+  }
+  return petBag.shift();
+}
 function newOrder(c){
   const past = GAME_TIME-G.left;
   const n = past<18 ? 1 : past<38 ? 2 : 3;
   const rest=[...TOPS], tops=[];
   while(tops.length<n) tops.push(rest.splice(Math.random()*rest.length|0,1)[0]);
-  // 첫 손님은 느긋하게, 이후 일부는 성격 급한 손님 (두 명이 동시에 급하지는 않게)
-  const hurry = G.orders>0 && !custs.some(o=>o!==c&&o.hurry&&!o.wait) && Math.random() < (past<30?.3:.5);
+  // 첫 손님은 느긋하게, 두 번째는 꼭 급한 손님, 이후 일부는 성격 급한 손님 (두 명이 동시에 급하지는 않게)
+  const hurry = G.orders>0 && !custs.some(o=>o!==c&&o.hurry&&!o.wait) && (G.orders===1 || Math.random() < (past<30?.45:.6));
   const max = hurry ? HURRY : PATIENCE;
-  Object.assign(c,{pet:pick(PETS),meat:pick(MEATS),tops,hurry,max,patience:max,wait:0,skip:0,no:++G.orders});
+  Object.assign(c,{pet:nextPet(),meat:pick(MEATS),tops,hurry,max,patience:max,wait:0,skip:0,no:++G.orders});
   c.el.className="cust"+(c.hurry?" hurry":""); drawCust(c);
   void c.el.offsetWidth; c.el.classList.add("enter");
   SND.play(hurry?"hurry":"order");
@@ -1104,13 +1118,14 @@ async function showMyRank(name,score){
   if(mine.taken){ line.textContent="다른 사람이 쓰는 별명이라 랭킹에 못 올렸어"; return; }
   line.textContent=(mine.best?"최고 기록! ":"내 최고 기록 ")+where+(mine.place?`랭킹 ${mine.place}위`:"랭킹 100위 밖");
 }
-let rankAsk=0;
+let rankAsk=0, rankSaving=null;
 async function drawRank(){
   const ask=++rankAsk, box=$("#rankList"), note=$("#rankNote"), me=nickname();
   const message=text=>{ const li=document.createElement("li"); li.className="none"; li.textContent=text; box.replaceChildren(li); };
   let list=ranks(), where="지금은 이 기기에서 한 기록만 보여요.";
   if(FIREBASE_URL){
     message("랭킹 불러오는 중…"); note.textContent="";
+    await rankSaving;   // 방금 끝난 판의 저장을 기다림
     try{ list=await onlineTop(); where="모든 손님의 기록이에요."; }
     catch(e){ where="인터넷 연결이 안 돼서 이 기기 기록을 보여줘요."; }
     if(ask!==rankAsk) return;
@@ -1139,7 +1154,7 @@ function finish(){
   G.grade=g.name;
   $("#endArt").innerHTML="";
   $("#stats").innerHTML=`<strong>${quip(good?"win":"lose")}</strong><b>${good?`목표 ${GOAL.toLocaleString()}원 달성!`:`목표까지 ${(GOAL-G.score).toLocaleString()}원 모자라…`}</b>서빙 ${G.served}접시 · 퍼펙트 ${G.perfect} · 최고 콤보 ${G.best}<br>놓친 손님 ${G.missed} · 태운 냄비 ${G.burnt}<br>오늘의 등급: ${tierOf(G.score).name}`;
-  showMyRank(nickname(),G.score);
+  rankSaving=showMyRank(nickname(),G.score);
   $("#share").textContent="공유하기";
   const score=G.score;
   setTimeout(()=>{ if(!G.over) return; $("#endArt").innerHTML=resultArt(good,score,g.name); $("#end").hidden=false; },400);
@@ -1193,7 +1208,7 @@ $("#ready").onclick=begin;
 $("#again").onclick=start;
 $("#home").onclick=()=>{ SND.music("intro"); $("#end").hidden=true; $("#start").hidden=false; $("#scene").innerHTML=sceneArt(); };
 $("#howBtn").onclick=()=>$("#how").hidden=false;
-$("#rankBtn").onclick=()=>{ drawRank(); $("#rank").hidden=false; };
+$("#rankBtn").onclick=$("#endRank").onclick=()=>{ drawRank(); $("#rank").hidden=false; };
 document.querySelectorAll(".close").forEach(b=>b.onclick=()=>b.closest(".modal").hidden=true);
 </script>
 </body>
