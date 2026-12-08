@@ -274,6 +274,14 @@ u.head{background:linear-gradient(#ffb300,#e45a00)}
 #rankList li.me{background:#fff6a8;border-color:#ffb000}
 #rankList li.none{display:block;text-align:center;padding:18px 10px}
 #end .card em{display:block;font-style:normal;color:#0a8a73;font-size:14px}
+
+/* 손에 든 재료가 따라오기 · 넣기/붓기 움직임 (터치는 그대로 통과) */
+.item{touch-action:none}
+#hand,.fx{position:fixed;left:0;top:0;pointer-events:none;z-index:15}
+#hand,.fx.food,.fx.kettle{width:72px;height:72px;margin:-36px 0 0 -36px;filter:drop-shadow(0 6px 4px rgba(90,20,50,.35))}
+#hand[hidden]{display:none}
+.fx.kettle{width:84px;height:84px;margin:-42px 0 0 -42px;z-index:16}
+.fx.stream{width:10px;margin-left:-5px;border-radius:6px;transform-origin:50% 0;background:linear-gradient(90deg,#4fc3f7,#d9f6ff 45%,#4fc3f7)}
 </style>
 </head>
 <body>
@@ -648,7 +656,8 @@ function buildDom(){
   document.querySelectorAll(".item").forEach(b=>{
     const k=b.dataset.tool;
     b.innerHTML=`<span>${icon(k)}</span>${FOOD[k].name}`;
-    b.onclick=()=>{ if(!G||G.over) return; tool = tool===k?null:k; markTool(); SND.play("pick"); };
+    b.onclick=e=>{ if(!e.detail) toggleTool(k); };   // 키보드로 누른 경우 (마우스·터치는 endPress 에서)
+    b.onpointerdown=e=>{ if(!G||G.over||!e.isPrimary) return; press={k,id:e.pointerId,x:e.clientX,y:e.clientY,drag:false}; moveHand(e); };
   });
   for(let i=0;i<4;i++){
     const el=document.createElement("button");
@@ -665,7 +674,76 @@ function buildDom(){
     custs.push({el});
   }
 }
-const markTool = () => document.querySelectorAll(".item").forEach(b=>b.classList.toggle("sel",b.dataset.tool===tool));
+const markTool = () => {
+  document.querySelectorAll(".item").forEach(b=>b.classList.toggle("sel",b.dataset.tool===tool));
+  hand.hidden=!tool; if(tool){ hand.innerHTML=icon(tool); placeHand(); }
+};
+
+/* ---------- 손에 든 재료 : 마우스는 커서를, 터치는 끄는 손가락을 따라옴 ---------- */
+const hand = Object.assign(document.createElement("div"),{id:"hand",hidden:true});
+document.body.append(hand);
+const handAt={x:0,y:0};
+let press=null;
+function toggleTool(k){ if(!G||G.over) return; tool = tool===k?null:k; markTool(); SND.play("pick"); }
+const placeHand = () => hand.style.transform=`translate(${handAt.x}px,${handAt.y}px)`;
+function moveHand(e){   // 손가락에 가리지 않게 터치일 때는 살짝 위에 띄움
+  handAt.x=e.clientX; handAt.y=e.clientY-(e.pointerType==="mouse"?0:44); placeHand();
+}
+addEventListener("pointermove",e=>{
+  if(press && e.pointerId===press.id){
+    if(!press.drag && Math.hypot(e.clientX-press.x,e.clientY-press.y)>8 && G && !G.over){
+      press.drag=true; tool=press.k; markTool(); SND.play("pick");
+    }
+    if(press.drag) return moveHand(e);
+  }
+  if(e.pointerType==="mouse") moveHand(e);
+});
+function endPress(e){
+  if(!press || e.pointerId!==press.id) return;
+  const {k,drag}=press; press=null;
+  if(!drag){ if(e.type==="pointerup") toggleTool(k); return; }   // 그냥 톡 = 집기/내려놓기
+  const el = e.type==="pointerup" && document.elementFromPoint(e.clientX,e.clientY)?.closest(".pot");
+  if(el) tapPot(pots.findIndex(p=>p.el===el));
+  else { tool=null; markTool(); }        // 냄비 밖에 놓으면 내려놓기
+}
+addEventListener("pointerup",endPress);
+addEventListener("pointercancel",endPress);
+
+function fxEl(cls,html=""){
+  const el=document.createElement("div"); el.className="fx "+cls; el.innerHTML=html;
+  document.body.append(el); return el;
+}
+const potSpot = p => { const r=p.el.querySelector(".art").getBoundingClientRect(); return {x:r.left+r.width/2, y:r.top+r.height*.46}; };
+const move = (x,y,extra="") => `translate(${x}px,${y}px) ${extra}`;
+// 재료가 손에서 냄비 속으로 퐁당
+function dropFx(p,k){
+  const to=potSpot(p), el=fxEl("food",icon(k));
+  el.animate([
+    {transform:move(handAt.x,handAt.y)},
+    {transform:move(to.x,to.y-40,"scale(1.1)"),offset:.55},
+    {transform:move(to.x,to.y,"scale(.55)"),opacity:.6}
+  ],{duration:280,easing:"ease-in",fill:"forwards"}).onfinish=()=>{ el.remove(); drawPot(p); };
+}
+// 주전자가 냄비 위로 가서 기울이며 쪼르륵
+function pourFx(p){
+  const to=potSpot(p), tip={x:to.x+4,y:to.y-40}, k={x:tip.x+36,y:tip.y-9};   // 36,9 = 기울였을 때 주둥이 위치
+  const pot=fxEl("kettle",icon("water")), water=fxEl("stream");
+  pot.animate([
+    {transform:move(handAt.x,handAt.y)},
+    {transform:move(k.x,k.y),offset:.25},
+    {transform:move(k.x,k.y,"rotate(-35deg)"),offset:.38},
+    {transform:move(k.x,k.y,"rotate(-35deg)"),offset:.88},
+    {transform:move(k.x,k.y),opacity:0}
+  ],{duration:700,fill:"forwards"}).onfinish=()=>pot.remove();
+  water.style.height=to.y-tip.y+"px";
+  water.animate([
+    {transform:move(tip.x,tip.y,"scaleY(0)")},
+    {transform:move(tip.x,tip.y,"scaleY(1)"),offset:.3},
+    {transform:move(tip.x,tip.y,"scaleY(1)"),offset:.8},
+    {transform:move(tip.x,tip.y,"scaleX(.2)"),opacity:0}
+  ],{duration:360,delay:250,fill:"both"}).onfinish=()=>water.remove();
+  setTimeout(()=>drawPot(p),420);
+}
 
 function resetPot(p){ Object.assign(p,{state:"empty",water:false,meat:null,tops:[],t:0,auto:0}); drawPot(p); }
 const STATE_TEXT = {cooking:"끓이는 중…",ready:"보글보글!",late:"타기 직전!",burnt:"타버렸어!"};
@@ -754,18 +832,18 @@ function tapPot(i){
   else if(p.state==="burnt"){ return nope("탔어! '버리기'를 고르고 눌러줘"); }
   else if(tool==="water"){
     if(p.water) return nope("육수는 이미 부었어");
-    p.water=true; p.state="water"; drawPot(p); SND.play("water");
+    p.water=true; p.state="water"; pourFx(p); SND.play("water");
   }
   else if(MEATS.includes(tool)){
     if(!p.water) return nope("육수부터 부어줘!");
     if(p.meat) return nope("고기는 한 냄비에 하나!");
-    p.meat=tool; p.state="cooking"; p.t=0; drawPot(p); SND.play("meat");
+    p.meat=tool; p.state="cooking"; p.t=0; dropFx(p,tool); SND.play("meat");
   }
   else if(TOPS.includes(tool)){
     if(!p.meat) return nope("고기부터 삶아줘!");
     if(p.tops.includes(tool)) return nope("그 토핑은 이미 올렸어");
     if(p.tops.length>=3) return nope("토핑은 3개까지!");
-    p.tops.push(tool); drawPot(p); SND.play("top");
+    p.tops.push(tool); dropFx(p,tool); SND.play("top");
   }
   else return serve(p);
   tool=null; markTool();
@@ -1145,6 +1223,7 @@ async function drawRank(){
 
 let endTimer;
 function finish(){
+  press=null; tool=null; markTool();
   G.over=true;
   SND.boil(0); SND.music(null);
   const good=G.score>=GOAL; SND.play(good?"win":"lose",.1);
